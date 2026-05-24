@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Chat</title>
+    <style>
+        /* CSS Переменные для смены тем */
+        :root {
+            --bg-body: #e2e8f0;
+            --bg-panel: #ffffff;
+            --bg-sidebar: #f8fafc;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --accent: #6366f1; /* Индиго */
+            --accent-hover: #4f46e5;
+            --msg-out: #6366f1;
+            --msg-out-text: #ffffff;
+            --msg-in: #f1f5f9;
+            --border: #e2e8f0;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #0f172a;
+            --bg-panel: #1e293b;
+            --bg-sidebar: #0f172a;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --accent: #38bdf8; /* Неоновый голубой */
+            --accent-hover: #0ea5e9;
+            --msg-out: #38bdf8;
+            --msg-out-text: #0f172a;
+            --msg-in: #334155;
+            --border: #334155;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+        
+        body { background-color: var(--bg-body); color: var(--text-main); height: 100vh; display: flex; justify-content: center; align-items: center; transition: 0.3s; }
+        
+        button { cursor: pointer; border: none; border-radius: 12px; padding: 12px 20px; font-size: 14px; font-weight: 600; transition: all 0.2s; }
+        input { padding: 12px 16px; border-radius: 12px; border: 2px solid var(--border); background: var(--bg-body); color: var(--text-main); outline: none; transition: 0.3s; width: 100%; }
+        input:focus { border-color: var(--accent); }
+
+        .app-container { display: none; width: 100%; max-width: 1300px; height: 95vh; background: var(--bg-panel); border-radius: 24px; box-shadow: var(--shadow); overflow: hidden; }
+        .app-container.active { display: flex; }
+
+        /* --- ЭКРАН РЕГИСТРАЦИИ --- */
+        .auth-wrapper { text-align: center; max-width: 450px; width: 100%; padding: 40px; background: var(--bg-panel); border-radius: 24px; box-shadow: var(--shadow); display: none; flex-direction: column; gap: 20px; }
+        .auth-wrapper.active { display: flex; }
+        .auth-header { font-size: 24px; font-weight: 800; margin-bottom: 10px; }
+        
+        .number-card { background: var(--bg-body); padding: 18px; border-radius: 16px; font-size: 20px; font-weight: 600; letter-spacing: 1px; border: 2px solid transparent; cursor: pointer; transition: 0.2s; }
+        .number-card:hover { transform: translateY(-2px); }
+        .number-card.selected { border-color: var(--accent); background: var(--msg-in); }
+        .rare-card { background: linear-gradient(45deg, #f59e0b22, #f59e0b55); color: #d97706; border: 2px dashed #f59e0b; }
+        [data-theme="dark"] .rare-card { color: #fbbf24; }
+
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-secondary { background: var(--bg-body); color: var(--text-main); }
+        .btn-secondary:hover { filter: brightness(0.9); }
+
+        /* --- ГЛАВНЫЙ ИНТЕРФЕЙС --- */
+        /* Боковая панель (Иконки) */
+        .nav-sidebar { width: 80px; background: var(--bg-sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 20px 0; gap: 30px; }
+        .nav-item { width: 48px; height: 48px; border-radius: 16px; background: var(--bg-body); display: flex; justify-content: center; align-items: center; font-size: 20px; cursor: pointer; transition: 0.3s; border: none; }
+        .nav-item:hover, .nav-item.active { background: var(--accent); color: white; }
+        .avatar-mini { width: 48px; height: 48px; border-radius: 16px; object-fit: cover; border: 2px solid var(--accent); cursor: pointer; }
+        
+        /* Список контактов */
+        .contacts-panel { width: 320px; background: var(--bg-panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+        .panel-header { padding: 24px; font-size: 20px; font-weight: bold; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .contact-list { flex: 1; overflow-y: auto; padding: 10px; }
+        .contact-card { display: flex; align-items: center; gap: 15px; padding: 12px; border-radius: 16px; cursor: pointer; transition: 0.2s; }
+        .contact-card:hover { background: var(--bg-body); }
+        .contact-avatar { width: 45px; height: 45px; border-radius: 12px; background: var(--accent); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+        
+        /* Чат */
+        .chat-panel { flex: 1; display: flex; flex-direction: column; background: var(--bg-body); }
+        .chat-topbar { padding: 20px 30px; background: var(--bg-panel); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .chat-tools { display: flex; gap: 10px; }
+        .tool-btn { background: var(--bg-body); color: var(--text-main); border-radius: 12px; padding: 10px; width: 45px; height: 45px; font-size: 18px; }
+        
+        .chat-messages { flex: 1; padding: 30px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+        .bubble { padding: 14px 20px; border-radius: 20px; max-width: 65%; line-height: 1.5; font-size: 15px; }
+        .bubble-in { background: var(--msg-in); color: var(--text-main); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .bubble-out { background: var(--msg-out); color: var(--msg-out-text); align-self: flex-end; border-bottom-right-radius: 4px; }
+        
+        .chat-input-area { padding: 20px 30px; background: var(--bg-panel); display: flex; gap: 15px; align-items: center; }
+        .chat-input-area input { flex: 1; border-radius: 24px; padding: 15px 25px; }
+        .send-btn { border-radius: 50%; width: 50px; height: 50px; display: flex; justify-content: center; align-items: center; background: var(--accent); color: white; padding: 0; font-size: 20px; }
+
+        /* Модальные окна */
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 100; }
+        .modal { background: var(--bg-panel); padding: 30px; border-radius: 24px; width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 15px; box-shadow: var(--shadow); }
+        .modal h3 { margin-bottom: 10px; }
+
+        @media (max-width: 800px) {
+            .app-container { height: 100vh; border-radius: 0; flex-direction: column-reverse; }
+            .nav-sidebar { width: 100%; height: 70px; flex-direction: row; justify-content: space-around; padding: 0; border-right: none; border-top: 1px solid var(--border); }
+            .contacts-panel { width: 100%; display: none; /* Переключение через JS */ }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- АВТОРИЗАЦИЯ: ВЫБОР НОМЕРА -->
+    <div id="step-1" class="auth-wrapper active">
+        <div class="auth-header">Nexus ID</div>
+        <p style="color: var(--text-sub)">Выберите виртуальный номер</p>
+        <div id="numbers-list" style="display: flex; flex-direction: column; gap: 12px;"></div>
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <button class="btn-secondary" style="flex: 1;" onclick="rollNumbers()">Обновить 🎲</button>
+            <button class="btn-primary" style="flex: 1;" onclick="goToProfile()">Далее ➔</button>
+        </div>
+    </div>
+
+    <!-- АВТОРИЗАЦИЯ: ПРОФИЛЬ -->
+    <div id="step-2" class="auth-wrapper">
+        <div class="auth-header">Ваш Профиль</div>
+        <p style="color: var(--text-sub)">Оформление аккаунта</p>
+        <input type="text" id="reg-name" placeholder="Отображаемое имя">
+        <input type="text" id="reg-avatar" placeholder="URL аватара (или GIF)">
+        <button class="btn-primary" onclick="completeAuth()">Войти в сеть</button>
+    </div>
+
+    <!-- ГЛАВНЫЙ ИНТЕРФЕЙС -->
+    <div id="app" class="app-container">
+        
+        <!-- Навигация -->
+        <div class="nav-sidebar">
+            <img id="nav-avatar" class="avatar-mini" src="" alt="Me" onclick="alert('Ваш номер: ' + currentUser.number)">
+            <button class="nav-item active">💬</button>
+            <button class="nav-item" onclick="openModal('group-modal')">👥</button>
+            <button class="nav-item" onclick="toggleTheme()">🌓</button>
+            <div style="flex: 1;"></div>
+            <button class="nav-item" style="color: #ef4444; background: transparent;" onclick="logout()">🚪</button>
+        </div>
+
+        <!-- Контакты -->
+        <div class="contacts-panel">
+            <div class="panel-header">
+                Чаты
+                <button class="btn-primary" style="padding: 8px 12px;" onclick="openModal('add-contact-modal')">+ ID</button>
+            </div>
+            <div class="contact-list" id="contact-list">
+                <!-- Контакты -->
+            </div>
+        </div>
+
+        <!-- Область чата -->
+        <div class="chat-panel">
+            <div class="chat-topbar">
+                <div>
+                    <h3 id="chat-title">Nexus Chat</h3>
+                    <div style="font-size: 13px; color: var(--text-sub);" id="chat-subtitle">Выберите чат для начала общения</div>
+                </div>
+                <div class="chat-tools">
+                    <button class="tool-btn" onclick="initCall('audio')" title="Голосовой вызов (WebRTC)">📞</button>
+                    <button class="tool-btn" onclick="alert('Конфигурация сервера...')" title="Настройки сервера">⚙️</button>
+                </div>
+            </div>
+            <div class="chat-messages" id="messages-container">
+                <div style="text-align: center; color: var(--text-sub); margin-top: auto; margin-bottom: auto;">
+                    <strong>Системное сообщение:</strong><br><br>
+                    Дизайн интерфейса обновлен. Выберите контакт слева.<br>
+                    Чтобы сообщения отправлялись другим пользователям, вставьте ключ WebSocket сервера в скрипт.
+                </div>
+            </div>
+            <div class="chat-input-area">
+                <button class="tool-btn" onclick="alert('Микрофон. Требуется HTTPS и Сервер.')">🎙️</button>
+                <input type="text" id="msg-input" placeholder="Написать сообщение...">
+                <button class="send-btn" onclick="sendMsg()">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНЫЕ ОКНА -->
+    <div id="add-contact-modal" class="overlay">
+        <div class="modal">
+            <h3>Добавить контакт</h3>
+            <p style="font-size: 14px; color: var(--text-sub);">Введите длинный номер пользователя (с плюсом)</p>
+            <input type="text" id="new-num" placeholder="+X XXX XXX-XX-XX">
+            <input type="text" id="new-name" placeholder="Имя">
+            <div style="display: flex; gap: 10px;">
+                <button class="btn-primary" style="flex: 1;" onclick="saveContact()">Добавить</button>
+                <button class="btn-secondary" style="flex: 1;" onclick="closeModal('add-contact-modal')">Отмена</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="group-modal" class="overlay">
+        <div class="modal">
+            <h3>Создание группы</h3>
+            <p style="font-size: 14px; color: var(--text-sub);">Выберите контакты (до 20 человек)</p>
+            <div style="background: var(--bg-body); padding: 15px; border-radius: 12px; font-size: 14px;">
+                (Функция интерфейса для сервера: Множественный выбор контактов)
+            </div>
+            <button class="btn-secondary" onclick="closeModal('group-modal')">Закрыть</button>
+        </div>
+    </div>
+
+    <script>
+        // ВАШ СЕРВЕР ТУТ
+        const SERVER_WS = "https://nexus-chat-server-dqgt.onrender.com"; 
+        
+        let currentUser = JSON.parse(localStorage.getItem('nexus_user'));
+        let contacts = JSON.parse(localStorage.getItem('nexus_contacts')) || [];
+        let selectedNum = null;
+        let activeChat = null;
+
+        window.onload = () => {
+            if (localStorage.getItem('nexus_theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            
+            if (currentUser) {
+                document.getElementById('step-1').classList.remove('active');
+                startApp();
+            } else {
+                rollNumbers();
+            }
+        };
+
+        // --- ТЕМА ---
+        function toggleTheme() {
+            const root = document.documentElement;
+            const isDark = root.getAttribute('data-theme') === 'dark';
+            root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            localStorage.setItem('nexus_theme', isDark ? 'light' : 'dark');
+        }
+
+        // --- ГЕНЕРАЦИЯ НОМЕРОВ ---
+        function formatPhone(isRare) {
+            const codes = ["1", "7", "44", "49", "33"];
+            const c = codes[Math.floor(Math.random() * codes.length)];
+            
+            if (isRare) {
+                const r = ["777", "999", "888"][Math.floor(Math.random()*3)];
+                return `+${c} ${r} ${r}-${r.substring(0,2)}-${r.substring(0,2)}`;
+            }
+            
+            const p1 = Math.floor(100 + Math.random() * 900);
+            const p2 = Math.floor(100 + Math.random() * 900);
+            const p3 = Math.floor(10 + Math.random() * 90);
+            const p4 = Math.floor(10 + Math.random() * 90);
+            return `+${c} ${p1} ${p2}-${p3}-${p4}`;
+        }
+
+        function rollNumbers() {
+            const list = document.getElementById('numbers-list');
+            list.innerHTML = '';
+            selectedNum = null;
+
+            for (let i = 0; i < 3; i++) {
+                const isRare = Math.random() > 0.9;
+                const num = formatPhone(isRare);
+                
+                const div = document.createElement('div');
+                div.className = `number-card ${isRare ? 'rare-card' : ''}`;
+                div.innerHTML = num + (isRare ? ' ✨' : '');
+                div.onclick = () => {
+                    document.querySelectorAll('.number-card').forEach(el => el.classList.remove('selected'));
+                    div.classList.add('selected');
+                    selectedNum = num;
+                };
+                list.appendChild(div);
+            }
+        }
+
+        // --- АВТОРИЗАЦИЯ ---
+        function goToProfile() {
+            if (!selectedNum) return alert("Сначала выберите номер!");
+            document.getElementById('step-1').classList.remove('active');
+            document.getElementById('step-2').classList.add('active');
+        }
+
+        function completeAuth() {
+            const name = document.getElementById('reg-name').value || "Nexus User";
+            const avatar = document.getElementById('reg-avatar').value || "https://api.dicebear.com/7.x/shapes/svg?seed=" + name;
+            
+            currentUser = { number: selectedNum, name, avatar };
+            localStorage.setItem('nexus_user', JSON.stringify(currentUser));
+            
+            document.getElementById('step-2').classList.remove('active');
+            startApp();
+        }
+
+        function logout() {
+            localStorage.removeItem('nexus_user');
+            location.reload();
+        }
+
+        // --- ПРИЛОЖЕНИЕ ---
+        function startApp() {
+            document.getElementById('app').classList.add('active');
+            document.getElementById('nav-avatar').src = currentUser.avatar;
+            renderContacts();
+        }
+
+        function renderContacts() {
+            const list = document.getElementById('contact-list');
+            list.innerHTML = '';
+            contacts.forEach(c => {
+                list.innerHTML += `
+                    <div class="contact-card" onclick="openChat('${c.name}', '${c.number}')">
+                        <div class="contact-avatar">${c.name.charAt(0)}</div>
+                        <div style="overflow: hidden;">
+                            <div style="font-weight: 600; white-space: nowrap; text-overflow: ellipsis;">${c.name}</div>
+                            <div style="font-size: 12px; color: var(--text-sub);">${c.number}</div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function saveContact() {
+            const num = document.getElementById('new-num').value;
+            const name = document.getElementById('new-name').value;
+            if(!num || !name) return;
+            
+            contacts.push({ number: num, name: name });
+            localStorage.setItem('nexus_contacts', JSON.stringify(contacts));
+            closeModal('add-contact-modal');
+            renderContacts();
+        }
+
+        function openChat(name, number) {
+            activeChat = number;
+            document.getElementById('chat-title').innerText = name;
+            document.getElementById('chat-subtitle').innerText = number;
+            document.getElementById('messages-container').innerHTML = ''; 
+        }
+
+        function sendMsg() {
+            if(!activeChat) return alert("Выберите чат!");
+            const input = document.getElementById('msg-input');
+            const text = input.value;
+            if(!text) return;
+
+            const box = document.getElementById('messages-container');
+            box.innerHTML += `<div class="bubble bubble-out">${text}</div>`;
+            input.value = '';
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // --- МОДАЛКИ И СВЯЗЬ ---
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        async function initCall() {
+            alert("Инициализация WebRTC...");
+            try {
+                // Настройки микрофона (шумоподавление и эхоподавление)
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true }
+                });
+                console.log("Микрофон подключен:", stream);
+                alert("Микрофон захвачен! (Шумоподавление включено). Для передачи звука требуется STUN/TURN сервер.");
+            } catch(e) {
+                alert("Ошибка доступа к микрофону. Проверьте разрешения.");
+            }
+        }
+    </script>
+</body>
+</html>
